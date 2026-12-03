@@ -54,7 +54,7 @@ public class CucumberPrediction implements ClientModInitializer {
 
             Vec3 pos = projectile.position();
             Vec3 velocity = projectile.getDeltaMovement();
-            double gravity = projectile.getType() == EntityType.ARROW || projectile.getType() == EntityType.SPECTRAL_ARROW || projectile.getType() == EntityType.TRIDENT || projectile.getType() == EntityType.SPLASH_POTION || projectile.getType() == EntityType.LINGERING_POTION 0.05 : 0.03;
+            double gravity = projectile.getType() == EntityType.ARROW || projectile.getType() == EntityType.SPECTRAL_ARROW || projectile.getType() == EntityType.TRIDENT || projectile.getType() == EntityType.SPLASH_POTION || projectile.getType() == EntityType.LINGERING_POTION ? 0.05 : 0.03;
             double drag = 0.99;
             int maxSteps = PredictionSettings.range * 4;
             double travelled = 0.0;
