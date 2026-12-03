@@ -37,7 +37,7 @@ public class CucumberPrediction implements ClientModInitializer {
     private static void drawAll(net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
         MultiBufferSource buffers = context.consumers();
         VertexConsumer lines = buffers.getBuffer(RenderTypes.lines());
         Matrix4f matrix = context.matrices().last().pose();
@@ -54,7 +54,7 @@ public class CucumberPrediction implements ClientModInitializer {
 
             Vec3 pos = projectile.position();
             Vec3 velocity = projectile.getDeltaMovement();
-            double gravity = projectile.getType() == EntityType.ARROW || projectile.getType() == EntityType.SPECTRAL_ARROW || projectile.getType() == EntityType.TRIDENT || projectile.getType() == EntityType.POTION ? 0.05 : 0.03;
+            double gravity = projectile.getType() == EntityType.ARROW || projectile.getType() == EntityType.SPECTRAL_ARROW || projectile.getType() == EntityType.TRIDENT || projectile.getType() == EntityType.SPLASH_POTION || projectile.getType() == EntityType.LINGERING_POTION 0.05 : 0.03;
             double drag = 0.99;
             int maxSteps = PredictionSettings.range * 4;
             double travelled = 0.0;
@@ -102,7 +102,8 @@ public class CucumberPrediction implements ClientModInitializer {
     private static int kind(Projectile p) {
         if (p.getType() == EntityType.ENDER_PEARL) return 0;
         if (p.getType() == EntityType.SNOWBALL) return 1;
-        if (p.getType() == EntityType.POTION) return 2;
+        if (p.getType() == EntityType.SPLASH_POTION ||
+    p.getType() == EntityType.LINGERING_POTION) return 2;
         if (p.getType() == EntityType.ARROW || p.getType() == EntityType.SPECTRAL_ARROW || p.getType() == EntityType.TRIDENT) return 3;
         return -1;
     }
