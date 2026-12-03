@@ -1,25 +1,22 @@
 package ru.cucumber.prediction;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
-
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
@@ -53,37 +50,78 @@ public class CucumberPrediction implements ClientModInitializer {
 
         if (mc.level == null || mc.player == null) return;
 
+        float tickDelta = mc.getDeltaTracker()
+                .getGameTimeDeltaPartialTick(false);
+
         Vec3 camera = mc.gameRenderer.getMainCamera().position();
+
         MultiBufferSource buffers = context.consumers();
         VertexConsumer lines = buffers.getBuffer(RenderTypes.lines());
         Matrix4f matrix = context.matrices().last().pose();
 
-        // Предсказание жемчуга ДО броска
-        boolean holdingPearl =
-                mc.player.getMainHandItem().is(Items.ENDER_PEARL)
-                || mc.player.getOffhandItem().is(Items.ENDER_PEARL);
+        // Предикт предмета в руке
+        ItemStack held = mc.player.getMainHandItem();
 
-        if (holdingPearl && PredictionSettings.enderPearls) {
-            Vec3 look = mc.player.getLookAngle();
-            Vec3 start = mc.player.getEyePosition().add(look.scale(0.2));
-            Vec3 velocity = look.scale(1.5);
+        int heldKind = heldKind(held);
+
+        if (heldKind < 0) {
+            held = mc.player.getOffhandItem();
+            heldKind = heldKind(held);
+        }
+
+        if (heldKind >= 0 && enabled(heldKind)) {
+            Vec3 direction = mc.player.getViewVector(tickDelta);
+            Vec3 start = mc.player.getEyePosition(tickDelta)
+                    .add(direction.scale(0.2));
+
+            double speed;
+            double gravity;
+
+            switch (heldKind) {
+                case 0 -> {
+                    speed = 1.5;
+                    gravity = 0.03;
+                }
+                case 1 -> {
+                    speed = 1.5;
+                    gravity = 0.03;
+                }
+                case 2 -> {
+                    speed = 0.5;
+                    gravity = 0.05;
+                }
+                case 3 -> {
+                    speed = held.is(Items.CROSSBOW) ? 3.15 : 3.0;
+                    gravity = 0.05;
+                }
+                default -> {
+                    speed = 1.5;
+                    gravity = 0.03;
+                }
+            }
 
             drawTrajectory(
-                    mc.level, mc.player, lines, matrix, camera,
-                    start, velocity, 0.03, 0.99
+                    mc.level,
+                    mc.player,
+                    lines,
+                    matrix,
+                    camera,
+                    start,
+                    direction.scale(speed),
+                    gravity
             );
         }
 
-        // Предсказание уже летящих снарядов
+        // Уже летящие снаряды
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Projectile projectile)) continue;
-            if (projectile.isRemoved()) continue;
+if (projectile.isRemoved()) continue;
 
-            int kind = kind(projectile);
+            int kind = projectileKind(projectile);
 
             if (kind < 0 || !enabled(kind)) continue;
 
-            // Не рисуем застрявшие или остановившиеся стрелы
+            // Убираем остановившиеся стрелы
             if (kind == 3 &&
                     projectile.getDeltaMovement().lengthSqr() < 1.0E-7) {
                 continue;
@@ -101,33 +139,30 @@ public class CucumberPrediction implements ClientModInitializer {
                 continue;
             }
 
-            double gravity =
-                    projectile.getType() == EntityType.ARROW
-                    || projectile.getType() == EntityType.SPECTRAL_ARROW
-|| projectile.getType() == EntityType.TRIDENT
-                    || projectile.getType() == EntityType.SPLASH_POTION
-                    || projectile.getType() == EntityType.LINGERING_POTION
-                    ? 0.05 : 0.03;
+            double gravity = kind == 2 || kind == 3 ? 0.05 : 0.03;
 
             drawTrajectory(
-                    mc.level, projectile, lines, matrix, camera,
+                    mc.level,
+                    projectile,
+                    lines,
+                    matrix,
+                    camera,
                     projectile.position(),
                     projectile.getDeltaMovement(),
-                    gravity, 0.99
+                    gravity
             );
         }
     }
 
     private static void drawTrajectory(
-            Level level,
+            net.minecraft.world.level.Level level,
             Entity collisionEntity,
             VertexConsumer lines,
             Matrix4f matrix,
             Vec3 camera,
             Vec3 start,
             Vec3 initialVelocity,
-            double gravity,
-            double drag
+            double gravity
     ) {
         Vec3 pos = start;
         Vec3 velocity = initialVelocity;
@@ -163,33 +198,81 @@ public class CucumberPrediction implements ClientModInitializer {
             float b = (color & 255) / 255.0f;
 
             addLine(
-                    lines, matrix, previous, next,
-                    camera, r, g, b
+                    lines, matrix,
+                    previous, next, camera,
+                    r, g, b
             );
 
-            if (hit.getType() != HitResult.Type.MISS
-                    || travelled >= PredictionSettings.range) {
+            boolean finished =
+                    hit.getType() != HitResult.Type.MISS
+                    || travelled >= PredictionSettings.range;
 
-                double s = 0.12;
-
-                addLine(lines, matrix,
-                        next.add(-s, 0, 0), next.add(s, 0, 0),
-                        camera, r, g, b);
-
-                addLine(lines, matrix,
-                        next.add(0, -s, 0), next.add(0, s, 0),
-                        camera, r, g, b);
-
-                addLine(lines, matrix,
-                        next.add(0, 0, -s), next.add(0, 0, s),
-                        camera, r, g, b);
-
+            if (finished) {
+                if (PredictionSettings.landingMarker) {
+                    drawSphere(
+                            lines,
+                            matrix,
+                            next,
+                            camera,
+                            PredictionSettings.markerSize,
+                            r, g, b
+                    );
+                }
                 break;
             }
 
             previous = next;
             pos = next;
-            velocity = velocity.scale(drag).add(0, -gravity, 0);
+            velocity = velocity.scale(0.99)
+                    .add(0, -gravity, 0);
+        }
+    }
+
+    private static void drawSphere(
+            VertexConsumer lines,
+            Matrix4f matrix,
+            Vec3 center,
+            Vec3 camera,
+            double radius,
+            float r,
+            float g,
+            float b
+    ) {
+        int segments = 24;
+
+        for (int plane = 0; plane < 3; plane++) {
+            for (int i = 0; i < segments; i++) {
+                double a1 = Math.PI * 2 * i / segments;
+                double a2 = Math.PI * 2 * (i + 1) / segments;
+
+                Vec3 p1;
+                Vec3 p2;
+
+                if (plane == 0) {
+p1 = center.add(
+                            Math.cos(a1) * radius,
+                            Math.sin(a1) * radius, 0);
+                    p2 = center.add(
+                            Math.cos(a2) * radius,
+                            Math.sin(a2) * radius, 0);
+                } else if (plane == 1) {
+                    p1 = center.add(
+                            Math.cos(a1) * radius, 0,
+                            Math.sin(a1) * radius);
+                    p2 = center.add(
+                            Math.cos(a2) * radius, 0,
+                            Math.sin(a2) * radius);
+                } else {
+                    p1 = center.add(
+                            0, Math.cos(a1) * radius,
+                            Math.sin(a1) * radius);
+                    p2 = center.add(
+                            0, Math.cos(a2) * radius,
+                            Math.sin(a2) * radius);
+                }
+
+                addLine(lines, matrix, p1, p2, camera, r, g, b);
+            }
         }
     }
 
@@ -203,6 +286,8 @@ public class CucumberPrediction implements ClientModInitializer {
             float g,
             float b
     ) {
+        float width = PredictionSettings.lineWidth;
+
         lines.addVertex(
                 matrix,
                 (float) (from.x - camera.x),
@@ -210,7 +295,7 @@ public class CucumberPrediction implements ClientModInitializer {
                 (float) (from.z - camera.z)
         ).setColor(r, g, b, 1.0f)
          .setNormal(0, 1, 0)
-         .setLineWidth(1.0f);
+         .setLineWidth(width);
 
         lines.addVertex(
                 matrix,
@@ -219,22 +304,35 @@ public class CucumberPrediction implements ClientModInitializer {
                 (float) (to.z - camera.z)
         ).setColor(r, g, b, 1.0f)
          .setNormal(0, 1, 0)
-         .setLineWidth(1.0f);
+         .setLineWidth(width);
     }
 
-    private static int kind(Projectile p) {
-        if (p.getType() == EntityType.ENDER_PEARL) return 0;
-        if (p.getType() == EntityType.SNOWBALL) return 1;
+    private static int heldKind(ItemStack stack) {
+        if (stack.is(Items.ENDER_PEARL)) return 0;
+        if (stack.is(Items.SNOWBALL)) return 1;
 
-        if (p.getType() == EntityType.SPLASH_POTION
-                || p.getType() == EntityType.LINGERING_POTION) {
+        if (stack.is(Items.SPLASH_POTION)
+                || stack.is(Items.LINGERING_POTION)) return 2;
+
+        if (stack.is(Items.BOW)
+                || stack.is(Items.CROSSBOW)) return 3;
+
+        return -1;
+    }
+
+    private static int projectileKind(Projectile p) {
+        if (p.getType() == net.minecraft.world.entity.EntityType.ENDER_PEARL) return 0;
+        if (p.getType() == net.minecraft.world.entity.EntityType.SNOWBALL) return 1;
+
+        if (p.getType() == net.minecraft.world.entity.EntityType.SPLASH_POTION
+                || p.getType() == net.minecraft.world.entity.EntityType.LINGERING_POTION) {
             return 2;
         }
 
-        if (p.getType() == EntityType.ARROW
-                || p.getType() == EntityType.SPECTRAL_ARROW
-                || p.getType() == EntityType.TRIDENT) {
-return 3;
+        if (p.getType() == net.minecraft.world.entity.EntityType.ARROW
+                || p.getType() == net.minecraft.world.entity.EntityType.SPECTRAL_ARROW
+                || p.getType() == net.minecraft.world.entity.EntityType.TRIDENT) {
+            return 3;
         }
 
         return -1;
