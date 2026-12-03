@@ -49,7 +49,7 @@ if (!holdingPearl) return;
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Projectile projectile)) continue;
-            if (projectile.isRemoved() || projectile.isOnGround()) continue;
+            if (projectile.isRemoved()) continue;
             int kind = kind(projectile);
             if (kind < 0 || !enabled(kind)) continue;
 
