@@ -72,10 +72,21 @@ public class CucumberPrediction implements ClientModInitializer {
                 float r = ((color >> 16) & 255) / 255.0f;
                 float g = ((color >> 8) & 255) / 255.0f;
                 float b = (color & 255) / 255.0f;
-                lines.addVertex(matrix, (float)(previous.x - camera.x), (float)(previous.y - camera.y), (float)(previous.z - camera.z))
-                        .setColor(r, g, b, 0.95f).setNormal(0, 1, 0);
-                lines.addVertex(matrix, (float)(next.x - camera.x), (float)(next.y - camera.y), (float)(next.z - camera.z))
-                        .setColor(r, g, b, 0.95f).setNormal(0, 1, 0);
+                lines.addVertex(matrix,
+        (float)(previous.x - camera.x),
+        (float)(previous.y - camera.y),
+        (float)(previous.z - camera.z))
+        .setColor(r, g, b, 0.95f)
+        .setNormal(0, 1, 0)
+        .setLineWidth(1.0f);
+
+lines.addVertex(matrix,
+        (float)(next.x - camera.x),
+        (float)(next.y - camera.y),
+        (float)(next.z - camera.z))
+        .setColor(r, g, b, 0.95f)
+        .setNormal(0, 1, 0)
+        .setLineWidth(1.0f);
 
                 if (hit.getType() != HitResult.Type.MISS || travelled >= PredictionSettings.range) {
                     double s = 0.12;
@@ -92,12 +103,13 @@ public class CucumberPrediction implements ClientModInitializer {
     }
 
     private static void addLine(VertexConsumer lines, Matrix4f matrix, Vec3 from, Vec3 to,
-                                Vec3 camera, float r, float g, float b) {
-        lines.addVertex(matrix, (float)(from.x - camera.x), (float)(from.y - camera.y), (float)(from.z - camera.z))
-                .setColor(r, g, b, 1.0f).setNormal(0, 1, 0);
-        lines.addVertex(matrix, (float)(to.x - camera.x), (float)(to.y - camera.y), (float)(to.z - camera.z))
-                .setColor(r, g, b, 1.0f).setNormal(0, 1, 0);
-    }
+                            Vec3 camera, float r, float g, float b) {
+    lines.addVertex(matrix, (float)(from.x - camera.x), (float)(from.y - camera.y), (float)(from.z - camera.z))
+            .setColor(r, g, b, 1.0f).setNormal(0, 1, 0).setLineWidth(1.0f);
+
+    lines.addVertex(matrix, (float)(to.x - camera.x), (float)(to.y - camera.y), (float)(to.z - camera.z))
+            .setColor(r, g, b, 1.0f).setNormal(0, 1, 0).setLineWidth(1.0f);
+}
 
     private static int kind(Projectile p) {
         if (p.getType() == EntityType.ENDER_PEARL) return 0;
