@@ -37,6 +37,11 @@ public class CucumberPrediction implements ClientModInitializer {
     private static void drawAll(net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        boolean holdingPearl =
+        mc.player.getMainHandItem().is(net.minecraft.world.item.Items.ENDER_PEARL)
+        || mc.player.getOffhandItem().is(net.minecraft.world.item.Items.ENDER_PEARL);
+
+if (!holdingPearl) return;
         Vec3 camera = mc.gameRenderer.getMainCamera().position();
         MultiBufferSource buffers = context.consumers();
         VertexConsumer lines = buffers.getBuffer(RenderTypes.lines());
@@ -44,6 +49,7 @@ public class CucumberPrediction implements ClientModInitializer {
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Projectile projectile)) continue;
+            if (projectile.isRemoved() || projectile.isOnGround()) continue;
             int kind = kind(projectile);
             if (kind < 0 || !enabled(kind)) continue;
 
