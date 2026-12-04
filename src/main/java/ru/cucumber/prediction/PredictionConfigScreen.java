@@ -1,147 +1,219 @@
 package ru.cucumber.prediction;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class PredictionConfigScreen extends Screen {
+ private static final int BG = 0xF20B1018;
+ private static final int PANEL = 0xFF111A24;
+ private static final int CARD = 0xFF192431;
+ private static final int CARD_HOVER = 0xFF202F3D;
+ private static final int GREEN = 0xFF55E6A5;
+ private static final int GREEN_DARK = 0xFF247A5A;
+ private static final int WHITE = 0xFFF0F5F8;
+ private static final int MUTED = 0xFF91A3B2;
 
-    protected PredictionConfigScreen() {
-        super(Component.literal("Cucumber Prediction"));
-    }
+ private final String[] categories = {"Главная", "Бой", "Визуалы", "Интерфейс", "Утилиты", "Настройки"};
+ private int selectedCategory = 2;
+ private int scrollOffset = 0;
 
-    @Override
-    protected void init() {
-        int w = 280;
-        int x = width / 2 - w / 2;
-        int y = Math.max(65, height / 2 - 125);
+ public PredictionConfigScreen() {
+ super(Component.literal("Cucumber Client"));
+ }
 
-        addRenderableWidget(toggle("Эндер-перлы",
-                () -> PredictionSettings.enderPearls,
-                v -> PredictionSettings.enderPearls = v, x, y, w));
-        y += 23;
+ @Override
+ public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+ g.fill(0, 0, width, height, BG);
 
-        addRenderableWidget(toggle("Снежки",
-                () -> PredictionSettings.snowballs,
-                v -> PredictionSettings.snowballs = v, x, y, w));
-        y += 23;
+ int left = Math.max(12, width / 2 - 330);
+ int top = Math.max(12, height / 2 - 205);
+ int right = Math.min(width - 12, left + 660);
+ int bottom = Math.min(height - 12, top + 410);
+ int panelW = right - left;
+ int panelH = bottom - top;
 
-        addRenderableWidget(toggle("Зелья",
-                () -> PredictionSettings.potions,
-                v -> PredictionSettings.potions = v, x, y, w));
-        y += 23;
+ // Главное окно и тонкая зеленая верхняя линия
+ g.fill(left, top, right, bottom, PANEL);
+ g.fill(left, top, right, top + 3, GREEN);
+ g.fill(left, top + 3, left + 1, bottom, 0xFF263746);
 
-        addRenderableWidget(toggle("Стрелы и арбалеты",
-                () -> PredictionSettings.arrows,
-                v -> PredictionSettings.arrows = v, x, y, w));
-        y += 23;
+ // Боковая панель
+ int sideW = Math.min(155, panelW / 3);
+ g.fill(left, top + 3, left + sideW, bottom, 0xFF0E151E);
+ drawCucumberLogo(g, left + 17, top + 19);
+ g.drawString(font, "CUCUMBER", left + 48, top + 19, WHITE);
+ g.drawString(font, "CLIENT", left + 48, top + 31, GREEN);
+ g.fill(left + 12, top + 53, left + sideW - 12, top + 54, 0xFF293846);
 
-        addRenderableWidget(toggle("Другие игроки",
-                () -> PredictionSettings.otherPlayers,
-                v -> PredictionSettings.otherPlayers = v, x, y, w));
-        y += 27;
+ int navY = top + 68;
+ for (int i = 0; i < categories.length; i++) {
+ int y = navY + i * 31;
+ boolean active = i == selectedCategory;
+ boolean hover = inside(mouseX, mouseY, left + 8, y - 5, sideW - 16, 25);
+ if (active) {
+ g.fill(left + 8, y - 5, left + sideW - 8, y + 20, 0xFF1D3A32);
+ g.fill(left + 8, y - 5, left + 11, y + 20, GREEN);
+ } else if (hover) {
+ g.fill(left + 8, y - 5, left + sideW - 8, y + 20, 0xFF18232E);
+ }
+ g.drawString(font, categories[i], left + 20, y + 3, active ? GREEN : MUTED);
+ }
 
-        addRenderableWidget(Button.builder(
-                Component.literal("Дальность: " + PredictionSettings.range),
-                b -> {
-                    PredictionSettings.range += 8;
-                    if (PredictionSettings.range > 64) PredictionSettings.range = 8;
-                    b.setMessage(Component.literal("Дальность: " + PredictionSettings.range));
-                }).bounds(x, y, w, 20).build());
-        y += 23;
+ g.drawString(font, "v1.0 • Fabric 1.21.11", left + 13, bottom - 22, 0xFF607383);
 
-        addRenderableWidget(Button.builder(
-                Component.literal("Цвет: " + PredictionSettings.COLOR_NAMES[PredictionSettings.colorIndex]),
-                b -> {
-                    PredictionSettings.colorIndex =
-                            (PredictionSettings.colorIndex + 1)
-                                    % PredictionSettings.COLOR_NAMES.length;
-                    b.setMessage(Component.literal(
-                            "Цвет: " + PredictionSettings.COLOR_NAMES[PredictionSettings.colorIndex]));
-                }).bounds(x, y, w, 20).build());
-        y += 23;
+ // Заголовок контента
+ int contentX = left + sideW + 20;
+ int contentRight = right - 18;
+ g.drawString(font, categories[selectedCategory], contentX, top + 19, WHITE);
+ g.drawString(font, "Настрой свой Cucumber Client", contentX, top + 34, MUTED);
+ g.fill(contentX, top + 52, contentRight, top + 53, 0xFF293846);
 
-        addRenderableWidget(Button.builder(
-                Component.literal("Толщина следа: " + PredictionSettings.lineWidth),
-                b -> {
-                    PredictionSettings.lineWidth += 0.5f;
-                    if (PredictionSettings.lineWidth > 5.0f) {
-                        PredictionSettings.lineWidth = 1.0f;
-                    }
-                    b.setMessage(Component.literal(
-                            "Толщина следа: " + PredictionSettings.lineWidth));
-                }).bounds(x, y, w, 20).build());
-        y += 23;
+ if (selectedCategory == 2 || selectedCategory == 0) {
+ renderVisuals(g, mouseX, mouseY, contentX, top + 65, contentRight, bottom - 12);
+ } else if (selectedCategory == 5) {
+ drawCard(g, contentX, top + 68, contentRight - contentX, 66, "Управление меню", "Right Shift — открыть или закрыть", false);
+ drawCard(g, contentX, top + 144, contentRight - contentX, 66, "Тема интерфейса", "Изумрудная • Тёмная", false);
+ } else {
+ g.drawString(font, "Раздел пока пуст", contentX + 4, top + 85, WHITE);
+ g.drawString(font, "Скоро здесь появятся новые функции", contentX + 4, top + 101, MUTED);
+ }
 
-        addRenderableWidget(toggle("Маркер приземления",
-                () -> PredictionSettings.landingMarker,
-                v -> PredictionSettings.landingMarker = v, x, y, w));
-        y += 23;
+ super.render(g, mouseX, mouseY, delta);
+ }
 
-        addRenderableWidget(Button.builder(
-                Component.literal("Размер маркера: " + PredictionSettings.markerSize),
-                b -> {
-                    PredictionSettings.markerSize += 0.05f;
-                    if (PredictionSettings.markerSize > 0.5f) {
-                        PredictionSettings.markerSize = 0.10f;
-                    }
-                    b.setMessage(Component.literal(
-                            "Размер маркера: " + PredictionSettings.markerSize));
-                }).bounds(x, y, w, 20).build());
-        y += 28;
+ private void renderVisuals(GuiGraphics g, int mx, int my, int x, int y, int right, int bottom) {
+ int w = right - x;
+ int cardH = 43;
+ int gap = 7;
+ int yy = y - scrollOffset;
 
-        addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose())
-                .bounds(x + 85, y, 110, 20).build());
-    }
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предикт эндер-перлов", "Траектория летящей перки", PredictionSettings.enderPearls);
+ yy += gap;
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предикт снежков", "Показывать траекторию снежков", PredictionSettings.snowballs);
+ yy += gap;
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предикт зелий", "Траектория брошенных зелий", PredictionSettings.potions);
+ yy += gap;
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предиктация стрел и трезубцев", "Лук, арбалет и трезубец", PredictionSettings.arrows);
+ yy += gap;
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предиктация других игроков", "Показывать полет чужих снарядов", PredictionSettings.otherPlayers);
+ гг + = разрыв;
+ yy = valueCard(g, mx, my, x, yy, w, cardH, "Дальность", String.valueOf(PredictionSettings.range), "range");
+ yy += gap;
+ yy = valueCard(g, mx, my, x, yy, w, cardH, "Цвет траектории", PredictionSettings.COLOR_NAMES[Math.max(0, Math.min(PredictionSettings.colorIndex, PredictionSettings.COLOR_NAMES.length - 1))], "color");
+ yy += gap;
+ yy = valueCard(g, mx, my, x, yy, w, cardH, "Толщина линии", String.format("%.1f", PredictionSettings.lineWidth), "width");
+ yy += gap;
+ yy = toggleCard(g, mx, my, x, yy, w, cardH, "Маркер приземления", "Сфера в точке падения", PredictionSettings.landingMarker);
+ yy += gap;
+ valueCard(g, mx, my, x, yy, w, cardH, "Размер маркера", String.format("%.2f", PredictionSettings.markerSize), "marker");
+ }
 
-    private Button toggle(
-String label,
-            java.util.function.BooleanSupplier getter,
-            java.util.function.Consumer<Boolean> setter,
-            int x, int y, int w
-    ) {
-        return Button.builder(
-                Component.literal(label + ": " +
-                        (getter.getAsBoolean() ? "ON" : "OFF")),
-                b -> {
-                    boolean value = !getter.getAsBoolean();
-                    setter.accept(value);
-                    b.setMessage(Component.literal(
-                            label + ": " + (value ? "ON" : "OFF")));
-                }
-        ).bounds(x, y, w, 20).build();
-    }
+ private int toggleCard(GuiGraphics g, int mx, int my, int x, int y, int w, int h, String title, String desc, boolean enabled) {
+ boolean hover = inside(mx, my, x, y, w, h);
+ g.fill(x, y, x + w, y + h, hover ? CARD_HOVER : CARD);
+ g.drawString(font, title, x + 11, y + 8, WHITE);
+ g.drawString(font, desc, x + 11, y + 23, MUTED);
+ int sx = x + w - 48;
+ int sy = y + 12;
+ g.fill(sx, sy, sx + 36, sy + 18, enabled ? GREEN_DARK : 0xFF354451);
+ int knobX = enabled ? sx + 20 : sx + 2;
+ g.fill(knobX, sy + 2, knobX + 14, sy + 16, enabled ? GREEN : 0xFF9AAAB5);
+ return y + h;
+ }
 
-    @Override
-    public void render(GuiGraphics graphics, int mouseX,
-                       int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xD910141B);
+ private int valueCard(GuiGraphics g, int mx, int my, int x, int y, int w, int h, String title, String value, String key) {
+ boolean hover = inside(mx, my, x, y, w, h);
+ g.fill(x, y, x + w, y + h, hover ? CARD_HOVER : CARD);
+ g.drawString(font, title, x + 11, y + 14, WHITE);
+ int bx = x + w - 104;
+ g.fill(bx, y + 8, bx + 94, y + h - 8, 0xFF263746);
+ g.drawCenteredString(font, "‹ " + value + " ›", bx + 47, y + 14, GREEN);
+ return y + h;
+ }
 
-        int panelWidth = 320;
-        int panelHeight = Math.min(height - 30, 430);
-        int left = width / 2 - panelWidth / 2;
-        int top = height / 2 - panelHeight / 2;
+ private void drawCard(GuiGraphics g, int x, int y, int w, int h, String title, String desc, boolean ignored) {
+ g.fill(x, y, x + w, y + h, CARD);
+ g.drawString(font, title, x + 11, y + 10, WHITE);
+ g.drawString(font, desc, x + 11, y + 27, MUTED);
+ }
 
-        graphics.fill(left, top, left + panelWidth,
-                top + panelHeight, 0xFF171F29);
+ private void drawCucumberLogo(GuiGraphics g, int x, int y) {
+ g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
+ g.заливка(x + 3, y + 5, x + 19, y + 25, ЗЕЛЕНЫЙ); 
+ g.заполнить(x + 7, y + 3, x + 10, y + 7, 0xFFB5F5C8); 
+ g.заполнить(x + 7, y + 12, x + 9, y + 14, 0xFF1B654A); 
+ g.заполнить (x + 14, y + 19, x + 16, y + 21, 0xFF1B654A);
+ }
 
-        graphics.fill(left, top, left + panelWidth,
-                top + 3, 0xFF55E6A5);
+ private boolean inside(double mx, double my, int x, int y, int w, int h) {
+ return mx >= x && mx <= x + w && my >= y && my <= y + h;
+ }
 
-        graphics.drawCenteredString(font,
-                "CUCUMBER PREDICTION",
-                width / 2, top + 14, 0xFF55E6A5);
+ @Override
+ public boolean mouseClicked(double mouseX, double mouseY, int button) {
+ if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
 
-        graphics.drawCenteredString(font,
-                "TRAJECTORY CONTROL",
-                width / 2, top + 29, 0xFF9AAFC0);
+ int left = Math.max(12, width / 2 - 330);
+ int top = Math.max(12, height / 2 - 205);
+ int right = Math.min(width - 12, left + 660);
+ int bottom = Math.min(height - 12, top + 410);
+ int sideW = Math.min(155, (right - left) / 3);
 
-        super.render(graphics, mouseX, mouseY, delta);
-    }
+ int navY = top + 68;
+ for (int i = 0; i < categories.length; i++) {
+ int y = navY + i * 31;
+ if (inside(mouseX, mouseY, left + 8, y - 5, sideW - 16, 25)) {
+ selectedCategory = i;
+ scrollOffset = 0;
+ return true;
+ }
+ }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+ if (selectedCategory == 2 || selectedCategory == 0) {
+ int x = left + sideW + 20;
+ int w = right - 18 - x;
+ int y = top + 65 - scrollOffset;
+ int h = 43;
+ int gap = 7;
+ if (hit(mouseX, mouseY, x, y, w, h)) PredictionSettings.enderPearls = !PredictionSettings.enderPearls;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) PredictionSettings.snowballs = !PredictionSettings.snowballs;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) PredictionSettings.potions = !PredictionSettings.potions;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) PredictionSettings.arrows = !PredictionSettings.arrows;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) PredictionSettings.otherPlayers = !PredictionSettings.otherPlayers;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) {
+ PredictionSettings.range += 8;
+ if (PredictionSettings.range > 64) PredictionSettings.range = 8;
+ } else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) {
+ PredictionSettings.colorIndex = (PredictionSettings.colorIndex + 1) % PredictionSettings.COLOR_NAMES.length;
+ } else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) {
+ PredictionSettings.lineWidth += 0.5f;
+ if (PredictionSettings.lineWidth > 5.0f) PredictionSettings.lineWidth = 1.0f;
+ } else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) PredictionSettings.landingMarker = !PredictionSettings.landingMarker;
+ else if (hit(mouseX, mouseY, x, y += h + gap, w, h)) {
+ PredictionSettings.markerSize += 0.05f;
+ if (PredictionSettings.markerSize > 0.5f) PredictionSettings.markerSize = 0.1f;
+ } else return super.mouseClicked(mouseX, mouseY, button);
+ return true;
+ }
+ return super.mouseClicked(mouseX, mouseY, button);
+ }
+
+ private boolean hit(double mx, double my, int x, int y, int w, int h) {
+ return inside(mx, my, x, y, w, h);
+ }
+
+ @Override
+ public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+ if (selectedCategory == 2 || selectedCategory == 0) {
+ scrollOffset = Math.max(0, Math.min(120, scrollOffset + (delta < 0 ? 28 : -28)));
+ return true;
+ }
+ return super.mouseScrolled(mouseX, mouseY, delta);
+ }
+
+ @Override
+ public boolean isPauseScreen() {
+ return false;
+ }
 }
