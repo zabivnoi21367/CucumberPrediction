@@ -198,7 +198,7 @@ super.render(g, mouseX, mouseY, delta);
  int knobX = enabled ? sx + 20 : sx + 2;
 
  g.fill(knobX, sy + 2, knobX + 14, sy + 16,
- enabled ? ЗЕЛЕНЫЙ : 0xFF9AAAB5);
+ enabled ? 0xFF32D583 : 0xFF9AAAB5);
 
  return y + h;
  }
