@@ -9,14 +9,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +28,6 @@ import org.lwjgl.glfw.GLFW;
 public class CucumberPrediction implements ClientModInitializer {
 
     private static double pearlSeconds = -1;
-    private static boolean useWasDown;
 
     @Override
     public void onInitializeClient() {
@@ -45,26 +45,21 @@ public class CucumberPrediction implements ClientModInitializer {
                     client.setScreen(new PredictionConfigScreen());
                 }
             }
-
-            boolean useDown = client.options.keyUse.isDown();
-
-            if (!useDown) {
-                useWasDown = false;
-            } else if (!useWasDown) {
-                useWasDown = true;
-            }
         });
 
         WorldRenderEvents.AFTER_ENTITIES.register(CucumberPrediction::drawAll);
 
         HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath("cucumber_prediction", "pearl_timer"),
+                Identifier.fromNamespaceAndPath(
+                        "cucumber_prediction", "pearl_timer"),
                 CucumberPrediction::renderPearlHud
         );
     }
 
-    private static void renderPearlHud(GuiGraphics graphics,
-                                       net.minecraft.client.DeltaTracker tracker) {
+    private static void renderPearlHud(
+            GuiGraphics graphics,
+            net.minecraft.client.DeltaTracker tracker
+    ) {
         if (pearlSeconds < 0) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -73,19 +68,17 @@ public class CucumberPrediction implements ClientModInitializer {
         int x = 12;
         int y = 12;
 
-        String time = String.format(java.util.Locale.US, "%.1f сек", pearlSeconds);
-
-        graphics.fill(x, y, x + 126, y +  thirty(), 0xD916202B);
+        graphics.fill(x, y, x + 126, y + 30, 0xD916202B);
         graphics.fill(x, y, x + 3, y + 30, 0xFF55E6A5);
 
-        graphics.drawString(mc.font, "ПЕРКА ПРИЛЕТИТ", x + 11, y + 5,
-                0xFF9AAFC0, false);
-        graphics.drawString(mc.font, time, x + 11, y + 16,
-                0xFFFFFFFF, false);
-    }
+        graphics.drawString(mc.font, "ПЕРКА ПРИЛЕТИТ",
+                x + 11, y + 5, 0xFF9AAFC0, false);
 
-    private static int thirty() {
-        return 30;
+        graphics.drawString(
+                mc.font,
+                String.format(java.util.Locale.US, "%.1f сек", pearlSeconds),
+                x + 11, y + 16, 0xFFFFFFFF, false
+        );
     }
 
     private static void drawAll(
@@ -109,48 +102,23 @@ public class CucumberPrediction implements ClientModInitializer {
 
         pearlSeconds = -1;
 
+        // Предикт предметов в руке
         ItemStack held = mc.player.getMainHandItem();
-int heldKind = heldKind(held);
+        int kind = heldKind(held);
 
-        if (heldKind < 0) {
+        if (kind < 0) {
             held = mc.player.getOffhandItem();
-            heldKind = heldKind(held);
+            kind = heldKind(held);
         }
 
-        boolean useDown = mc.options.keyUse.isDown();
-
-        // Предикт бросаемых предметов показывается только
-        // пока игрок нажимает использование.
-        if (heldKind >= 0 && enabled(heldKind) && useDown) {
-            boolean ready = !mc.player.getCooldowns()
-                    .isOnCooldown(held);
-
-            if (ready) {
+        if (kind >= 0 && kind <= 2 && enabled(kind)) {
+if (!mc.player.getCooldowns().isOnCooldown(held)) {
                 Vec3 direction = mc.player.getViewVector(tickDelta);
                 Vec3 start = mc.player.getEyePosition(tickDelta)
                         .add(direction.scale(0.2));
 
-                double speed;
-                double gravity;
-
-                switch (heldKind) {
-                    case 0, 1 -> {
-                        speed = 1.5;
-                        gravity = 0.03;
-                    }
-                    case 2 -> {
-                        speed = 0.5;
-                        gravity = 0.05;
-                    }
-                    case 3 -> {
-                        speed = held.is(Items.CROSSBOW) ? 3.15 : 3.0;
-                        gravity = 0.05;
-                    }
-                    default -> {
-                        speed = 1.5;
-                        gravity = 0.03;
-                    }
-                }
+                double speed = kind == 2 ? 0.5 : 1.5;
+                double gravity = kind == 2 ? 0.05 : 0.03;
 
                 drawTrajectory(
                         mc.level, mc.player, lines, matrix, camera,
@@ -159,37 +127,81 @@ int heldKind = heldKind(held);
             }
         }
 
-        // Лук: предикт только во время натяжения.
-        if (mc.player.isUsingItem()) {
-            ItemStack using = mc.player.getUseItem();
+        // Предикт трезубца при зарядке
+        if (mc.player.isUsingItem()
+                && mc.player.getUseItem().is(Items.TRIDENT)
+                && enabled(4)) {
 
-            if (using.is(Items.BOW) && PredictionSettings.arrows) {
-                float power = Math.min(
-                        1.0f,
-                        (using.getUseDuration(mc.player) -
-                                mc.player.getUseItemRemainingTicks()) / 20.0f
+            int used = mc.player.getUseItem().getUseDuration(mc.player)
+                    - mc.player.getUseItemRemainingTicks();
+
+            float charge = Math.min(1.0f, used / 10.0f);
+
+            if (charge > 0.1f) {
+                Vec3 direction = mc.player.getViewVector(tickDelta);
+                Vec3 start = mc.player.getEyePosition(tickDelta)
+                        .add(direction.scale(0.2));
+
+                drawTrajectory(
+                        mc.level, mc.player, lines, matrix, camera,
+                        start, direction.scale(2.5 * charge), 0.05
                 );
-
-                if (power > 0.05f) {
-                    Vec3 direction = mc.player.getViewVector(tickDelta);
-                    Vec3 start = mc.player.getEyePosition(tickDelta)
-                            .add(direction.scale(0.2));
-
-                    drawTrajectory(
-                            mc.level, mc.player, lines, matrix, camera,
-                            start, direction.scale(power * 3.0), 0.05
-                    );
-                }
             }
         }
 
-        // Уже летящие снаряды.
+        // Предикт лука при натяжении
+        if (mc.player.isUsingItem()
+                && mc.player.getUseItem().is(Items.BOW)
+                && PredictionSettings.arrows) {
+
+            ItemStack bow = mc.player.getUseItem();
+
+            int used = bow.getUseDuration(mc.player)
+                    - mc.player.getUseItemRemainingTicks();
+
+            float power = Math.min(1.0f, used / 20.0f);
+
+            if (power > 0.05f) {
+                Vec3 direction = mc.player.getViewVector(tickDelta);
+                Vec3 start = mc.player.getEyePosition(tickDelta)
+                        .add(direction.scale(0.2));
+
+                drawTrajectory(
+                        mc.level, mc.player, lines, matrix, camera,
+                        start, direction.scale(power * 3.0), 0.05
+                );
+            }
+        }
+
+        // Предикт заряженного арбалета
+        ItemStack crossbow = mc.player.getMainHandItem();
+
+        if (!crossbow.is(Items.CROSSBOW)) {
+            crossbow = mc.player.getOffhandItem();
+        }
+
+        if (crossbow.is(Items.CROSSBOW)
+                && CrossbowItem.isCharged(crossbow)
+                && PredictionSettings.arrows) {
+
+            Vec3 direction = mc.player.getViewVector(tickDelta);
+            Vec3 start = mc.player.getEyePosition(tickDelta)
+                    .add(direction.scale(0.2));
+
+            drawTrajectory(
+                    mc.level, mc.player, lines, matrix, camera,
+                    start, direction.scale(3.15), 0.05
+            );
+        }
+
+        // Уже летящие снаряды
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof Projectile projectile)) continue;
             if (projectile.isRemoved()) continue;
 
-            int kind = projectileKind(projectile);
-            if (kind < 0 || !enabled(kind)) continue;
+            int projectileType = projectileKind(projectile);
+
+            if (projectileType < 0 || !enabled(projectileType)) continue;
 
             Entity owner = projectile.getOwner();
 
@@ -202,15 +214,17 @@ int heldKind = heldKind(held);
                 continue;
             }
 
-            if (kind == 3 &&
+            if (projectileType == 3 &&
                     projectile.getDeltaMovement().lengthSqr() < 1.0E-7) {
                 continue;
             }
 
-            double gravity = kind == 2 || kind == 3 ? 0.05 : 0.03;
+            double gravity =
+                    projectileType == 2 || projectileType == 3
+                            || projectileType == 4 ? 0.05 : 0.03;
 
-            if (kind == 0 && ownedByMe) {
-                pearlSeconds = estimateFlightTime(
+            if (projectileType == 0 && ownedByMe) {
+pearlSeconds = estimateFlightTime(
                         mc.level,
                         projectile,
                         projectile.position(),
@@ -227,7 +241,8 @@ int heldKind = heldKind(held);
             );
         }
     }
-private static double estimateFlightTime(
+
+    private static double estimateFlightTime(
             net.minecraft.world.level.Level level,
             Entity entity,
             Vec3 start,
@@ -306,6 +321,7 @@ private static double estimateFlightTime(
 
             if (hit.getType() != HitResult.Type.MISS ||
                     travelled >= PredictionSettings.range) {
+
                 if (PredictionSettings.landingMarker) {
                     drawSphere(
                             lines, matrix, next, camera,
@@ -341,7 +357,7 @@ private static double estimateFlightTime(
 
                 if (plane == 0) {
                     p1 = center.add(Math.cos(a1) * radius,
-                            Math.sin(a1) * radius, 0);
+Math.sin(a1) * radius, 0);
                     p2 = center.add(Math.cos(a2) * radius,
                             Math.sin(a2) * radius, 0);
                 } else if (plane == 1) {
@@ -351,7 +367,7 @@ private static double estimateFlightTime(
                             Math.sin(a2) * radius);
                 } else {
                     p1 = center.add(0, Math.cos(a1) * radius,
-Math.sin(a1) * radius);
+                            Math.sin(a1) * radius);
                     p2 = center.add(0, Math.cos(a2) * radius,
                             Math.sin(a2) * radius);
                 }
@@ -391,20 +407,31 @@ Math.sin(a1) * radius);
     private static int heldKind(ItemStack stack) {
         if (stack.is(Items.ENDER_PEARL)) return 0;
         if (stack.is(Items.SNOWBALL)) return 1;
-        if (stack.is(Items.SPLASH_POTION) ||
-                stack.is(Items.LINGERING_POTION)) return 2;
-        if (stack.is(Items.BOW) || stack.is(Items.CROSSBOW)) return 3;
+
+        if (stack.is(Items.SPLASH_POTION)
+                || stack.is(Items.LINGERING_POTION)) return 2;
+
+        if (stack.is(Items.TRIDENT)) return 4;
+
         return -1;
     }
 
     private static int projectileKind(Projectile p) {
         if (p.getType() == net.minecraft.world.entity.EntityType.ENDER_PEARL) return 0;
         if (p.getType() == net.minecraft.world.entity.EntityType.SNOWBALL) return 1;
-        if (p.getType() == net.minecraft.world.entity.EntityType.SPLASH_POTION ||
-                p.getType() == net.minecraft.world.entity.EntityType.LINGERING_POTION) return 2;
-        if (p.getType() == net.minecraft.world.entity.EntityType.ARROW ||
-                p.getType() == net.minecraft.world.entity.EntityType.SPECTRAL_ARROW ||
-                p.getType() == net.minecraft.world.entity.EntityType.TRIDENT) return 3;
+
+        if (p.getType() == net.minecraft.world.entity.EntityType.SPLASH_POTION
+                || p.getType() == net.minecraft.world.entity.EntityType.LINGERING_POTION) {
+            return 2;
+        }
+
+        if (p.getType() == net.minecraft.world.entity.EntityType.ARROW
+                || p.getType() == net.minecraft.world.entity.EntityType.SPECTRAL_ARROW) {
+            return 3;
+        }
+
+        if (p.getType() == net.minecraft.world.entity.EntityType.TRIDENT) return 4;
+
         return -1;
     }
 
@@ -413,7 +440,7 @@ Math.sin(a1) * radius);
             case 0 -> PredictionSettings.enderPearls;
             case 1 -> PredictionSettings.snowballs;
             case 2 -> PredictionSettings.potions;
-            case 3 -> PredictionSettings.arrows;
+            case 3, 4 -> PredictionSettings.arrows;
             default -> false;
         };
     }
