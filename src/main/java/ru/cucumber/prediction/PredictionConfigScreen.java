@@ -97,7 +97,7 @@ public class PredictionConfigScreen extends Screen {
  yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предиктация стрел и трезубцев", "Лук, арбалет и трезубец", PredictionSettings.arrows);
  yy += gap;
  yy = toggleCard(g, mx, my, x, yy, w, cardH, "Предиктация других игроков", "Показывать полет чужих снарядов", PredictionSettings.otherPlayers);
- гг + = разрыв;
+ yy += gap;
  yy = valueCard(g, mx, my, x, yy, w, cardH, "Дальность", String.valueOf(PredictionSettings.range), "range");
  yy += gap;
  yy = valueCard(g, mx, my, x, yy, w, cardH, "Цвет траектории", PredictionSettings.COLOR_NAMES[Math.max(0, Math.min(PredictionSettings.colorIndex, PredictionSettings.COLOR_NAMES.length - 1))], "color");
