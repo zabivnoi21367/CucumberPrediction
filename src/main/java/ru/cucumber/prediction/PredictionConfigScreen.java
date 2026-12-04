@@ -2,6 +2,7 @@ package ru.cucumber.prediction;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class PredictionConfigScreen extends Screen {
@@ -70,7 +71,7 @@ public class PredictionConfigScreen extends Screen {
                     active ? GREEN : MUTED);
         }
 
-        g.drawString(font, "v1.0  •  Fabric 1.21.11",
+        g.drawString(font, "v1.0  -  Fabric 1.21.11",
                 left + 13, bottom - 22, 0xFF607383);
 
         int contentX = left + sideW + 20;
@@ -90,12 +91,12 @@ public class PredictionConfigScreen extends Screen {
             drawCard(g, contentX, top + 68,
                     contentRight - contentX, 66,
                     "Управление меню",
-                    "Right Shift — открыть или закрыть");
+                    "Right Shift - открыть или закрыть");
 
             drawCard(g, contentX, top + 144,
                     contentRight - contentX, 66,
                     "Тема интерфейса",
-                    "Изумрудная • Тёмная");
+                    "Изумрудная - Тёмная");
         } else {
             g.drawString(font, "Раздел пока пуст",
                     contentX + 4, top + 85, WHITE);
@@ -103,10 +104,10 @@ public class PredictionConfigScreen extends Screen {
                     "Скоро здесь появятся новые функции",
                     contentX + 4, top + 101, MUTED);
         }
-
-        super.render(g, mouseX, mouseY, delta);
+super.render(g, mouseX, mouseY, delta);
     }
-private void renderVisuals(
+
+    private void renderVisuals(
             GuiGraphics g, int mx, int my,
             int x, int y, int right
     ) {
@@ -218,7 +219,7 @@ private void renderVisuals(
         g.fill(bx, y + 8, bx + 94, y + h - 8,
                 0xFF263746);
 
-        g.drawCenteredString(font, "‹  " + value + "  ›",
+        g.drawCenteredString(font, "< " + value + " >",
                 bx + 47, y + 14, GREEN);
 
         return y + h;
@@ -232,9 +233,8 @@ private void renderVisuals(
         g.drawString(font, title, x + 11, y + 10, WHITE);
         g.drawString(font, desc, x + 11, y + 27, MUTED);
     }
-
-    private void drawCucumberLogo(GuiGraphics g, int x, int y) {
-g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
+private void drawCucumberLogo(GuiGraphics g, int x, int y) {
+        g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
         g.fill(x + 3, y + 5, x + 19, y + 25, GREEN);
         g.fill(x + 7, y + 3, x + 10, y + 7, 0xFFB5F5C8);
         g.fill(x + 7, y + 12, x + 9, y + 14, 0xFF1B654A);
@@ -251,16 +251,18 @@ g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
 
     @Override
     public boolean mouseClicked(
-            double mouseX, double mouseY, int button
+            MouseButtonEvent event, boolean doubleClick
     ) {
-        if (button != 0) {
-            return super.mouseClicked(mouseX, mouseY, button);
+        double mouseX = event.x();
+        double mouseY = event.y();
+
+        if (event.button() != 0) {
+            return super.mouseClicked(event, doubleClick);
         }
 
         int left = Math.max(12, width / 2 - 330);
         int top = Math.max(12, height / 2 - 205);
         int right = Math.min(width - 12, left + 660);
-        int bottom = Math.min(height - 12, top + 410);
         int sideW = Math.min(155, (right - left) / 3);
 
         int navY = top + 68;
@@ -321,13 +323,13 @@ g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
                     PredictionSettings.markerSize = 0.1f;
                 }
             } else {
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(event, doubleClick);
             }
 
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean hit(
@@ -336,21 +338,23 @@ g.fill(x + 5, y + 1, x + 17, y + 29, GREEN_DARK);
     ) {
         return inside(mx, my, x, y, w, h);
     }
-
-    @Override
+@Override
     public boolean mouseScrolled(
-double mouseX, double mouseY, double delta
+            double mouseX, double mouseY,
+            double horizontalAmount, double verticalAmount
     ) {
         if (selectedCategory == 2 || selectedCategory == 0) {
             scrollOffset = Math.max(
                     0,
                     Math.min(120,
-                            scrollOffset + (delta < 0 ? 28 : -28))
+                            scrollOffset + (verticalAmount < 0 ? 28 : -28))
             );
             return true;
         }
 
-        return super.mouseScrolled(mouseX, mouseY, delta);
+        return super.mouseScrolled(
+                mouseX, mouseY, horizontalAmount, verticalAmount
+        );
     }
 
     @Override
