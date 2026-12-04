@@ -123,7 +123,7 @@ int heldKind = heldKind(held);
         // пока игрок нажимает использование.
         if (heldKind >= 0 && enabled(heldKind) && useDown) {
             boolean ready = !mc.player.getCooldowns()
-                    .isOnCooldown(held.getItem());
+                    .isOnCooldown(held);
 
             if (ready) {
                 Vec3 direction = mc.player.getViewVector(tickDelta);
