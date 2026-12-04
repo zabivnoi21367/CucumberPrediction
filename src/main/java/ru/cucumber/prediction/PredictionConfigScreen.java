@@ -325,8 +325,7 @@ private void drawCucumberLogo(GuiGraphics g, int x, int y) {
  } else {
  return super.mouseClicked(event, doubleClick);
  }
-
- возвращает значение true; 
+ 
  }
 
  return super.mouseClicked(event, doubleClick);
